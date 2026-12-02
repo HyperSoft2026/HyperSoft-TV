@@ -7,7 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-MEDIA_DIR = Path(os.environ.get("MEDIA_DIR", "/data/media"))
+MEDIA_DIR = Path(os.environ.get("MEDIA_DIR", "/data/media/videos"))
+LEGACY_MEDIA_DIR = Path("/data/media")
 PLAYLIST_FILE = Path(os.environ.get("PLAYLIST_FILE", "/data/playlist.json"))
 HLS_DIR = Path(os.environ.get("HLS_DIR", "/data/hls"))
 TOKEN = os.environ.get("ADMIN_API_TOKEN", "")
@@ -178,6 +179,13 @@ def run_scheduler():
 
 if __name__ == "__main__":
     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    # Preserve files from the previous default layout (/data/media/*).
+    if os.environ.get("MEDIA_DIR") is None and LEGACY_MEDIA_DIR != MEDIA_DIR and LEGACY_MEDIA_DIR.is_dir():
+        for legacy_file in LEGACY_MEDIA_DIR.iterdir():
+            if legacy_file.is_file() and not legacy_file.name.endswith(".uploading"):
+                destination = MEDIA_DIR / legacy_file.name
+                if not destination.exists():
+                    legacy_file.replace(destination)
     HLS_DIR.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=run_scheduler, daemon=True).start()
     print("HyperSoft TV API starting on 127.0.0.1:" + str(PORT), flush=True)
