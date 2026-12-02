@@ -21,7 +21,7 @@ A Docker-based, single-channel scheduled TV playout service for Clever Cloud. It
 
 Deploy this repository as a Docker application. The root-level `Dockerfile` is required. The container starts Nginx, the Python API and FFmpeg scheduler under Supervisor.
 
-The application writes media and generated HLS segments under `/data`. Attach a persistent volume at `/data` if your selected hosting offer supports it. FS Buckets FTP credentials (`BUCKET_FTP_USERNAME`, `BUCKET_FTP_PASSWORD`, `BUCKET_HOST`) are not a mounted filesystem and are not automatically consumed by this version; do not assume media is persistent until a persistent mount or explicit FTP/S3 integration is configured.
+The application stores uploaded channel videos in `/data/media/videos`, the generated HLS stream in `/data/hls`, and the playlist in `/data/playlist.json`. Attach a persistent volume at `/data` if your selected hosting offer supports it. On first startup after this update, existing files directly inside the old `/data/media` directory are moved into `/data/media/videos` when no same-named destination exists. Video files belong on the persistent volume, not in Git. FS Buckets FTP credentials (`BUCKET_FTP_USERNAME`, `BUCKET_FTP_PASSWORD`, `BUCKET_HOST`) are not a mounted filesystem and are not automatically consumed by this version; do not assume media is persistent until a persistent mount or explicit FTP/S3 integration is configured.
 
 ## Use
 
