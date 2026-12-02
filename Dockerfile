@@ -1,6 +1,6 @@
 FROM debian:bookworm-slim
 
-ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PORT=8080 MEDIA_DIR=/data/media HLS_DIR=/data/hls PLAYLIST_FILE=/data/playlist.json
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PORT=8080 MEDIA_DIR=/data/media/videos HLS_DIR=/data/hls PLAYLIST_FILE=/data/playlist.json
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg nginx supervisor gettext-base ca-certificates python3 && rm -rf /var/lib/apt/lists/* && mkdir -p /app /data/media /data/hls /run/nginx
 WORKDIR /app
 COPY app/ /app/
