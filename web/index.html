@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HyperSoft TV</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#10233b;--cyan:#16c8ee;--muted:#9bb0c7}*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#071426,#0c1d32);color:#f4f8fc;font:16px system-ui,sans-serif}main{max-width:960px;margin:auto;padding:28px 18px}.brand{color:var(--cyan);font-weight:800;letter-spacing:.08em}.hero,.panel{background:var(--panel);border:1px solid #25415e;border-radius:18px;padding:22px;margin:18px 0}.hero h1{margin:8px 0;font-size:clamp(28px,6vw,48px)}.muted{color:var(--muted)}.status{display:inline-block;padding:6px 12px;border-radius:99px;background:#173b36;color:#8ff0c1;font-size:13px}input,textarea,button{font:inherit;border-radius:10px;border:1px solid #36516d;padding:11px;background:#08182a;color:white;width:100%;margin:6px 0}button{background:#087da4;border:0;font-weight:700;cursor:pointer}button.secondary{background:#29435d}button.danger{background:#783b46}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.item{display:flex;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid #29415a}.small{font-size:13px}.hidden{display:none}a{color:var(--cyan)}video{width:100%;background:#000;border-radius:12px;max-height:440px}code{overflow-wrap:anywhere;color:#8deaff}@media(max-width:600px){.row{display:block}}
+</style>
+</head>
+<body><main>
+<div class="brand">HYPERSOFT BROADCAST</div>
+<section class="hero"><div class="status" id="status">Checking stream…</div><h1>HyperSoft TV</h1><p class="muted">Your entertainment. Your channel. A continuous scheduled television stream.</p><video id="player" controls playsinline></video><p class="small">HLS stream: <code id="streamUrl">/live/channel1.m3u8</code></p><p class="small muted">For NetLink, use the HLS URL above or the M3U playlist link below.</p><p><a href="/playlist.m3u" id="m3u">Open M3U playlist</a></p></section>
+<section class="panel"><h2>Channel status</h2><p id="stats" class="muted">Loading…</p><h3>Currently configured playlist</h3><div id="publicItems" class="muted">Loading…</div></section>
+<section class="panel"><h2>Administrator</h2><p class="muted small">Set ADMIN_API_TOKEN in your Clever Cloud application environment. The token is kept only in this browser tab session.</p><input id="token" type="password" placeholder="ADMIN_API_TOKEN"><div class="row"><button id="login">Connect</button><button class="secondary" id="logout">Disconnect</button></div><div id="admin" class="hidden"><h3>Upload video</h3><input id="file" type="file" accept="video/*,.mkv,.ts,.mp4,.mov,.m4v,.webm"><button id="upload">Upload selected video</button><p id="message" class="small muted"></p><h3>Media library</h3><div id="media"></div><h3>Broadcast playlist (top to bottom, repeats continuously)</h3><textarea id="playlist" rows="8" spellcheck="false"></textarea><button id="save">Save playlist and restart broadcast</button></div></section>
+<footer class="muted small">HyperSoft TV · Broadcast only content you own or are licensed to distribute.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.getItem('hs_tv_token')||'';
+$('token').value=token;
+const headers=()=>({'X-Admin-Token':token});
+async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...(opts.headers||{}),...(opts.auth?headers():{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||r.statusText);return d}
+function msg(s){$('message').textContent=s}
+async function refresh(){try{const s=await api('/api/status');$('status').textContent=s.status.toUpperCase();$('stats').textContent=s.playlist_items+' playlist item(s) · Admin token '+(s.admin_api_configured?'configured':'NOT CONFIGURED');$('streamUrl').textContent=location.origin+s.stream;$('m3u').href='/playlist.m3u';const p=await api('/api/playlist');$('publicItems').innerHTML=p.items.length?p.items.map((x,i)=>'<div class="item"><span>'+(i+1)+'. '+escapeHtml(x.title)+'</span><span class="small">'+escapeHtml(x.file)+'</span></div>').join(''):'No media scheduled yet.'}catch(e){$('stats').textContent=e.message}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadAdmin(){const d=await api('/api/media');const p=await api('/api/playlist');$('media').innerHTML=d.files.map(f=>'<div class="item"><span>'+escapeHtml(f)+'</span><button class="danger" data-delete="'+encodeURIComponent(f)+'">Delete</button></div>').join('')||'<p class="muted">No uploaded files.</p>';$('playlist').value=JSON.stringify({items:p.items},null,2);$('admin').classList.remove('hidden');$('media').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this media file?'))return;try{await api('/api/media/'+b.dataset.delete,{method:'DELETE',auth:true});await loadAdmin();msg('File deleted.')}catch(e){msg(e.message)}})}
+$('login').onclick=async()=>{token=$('token').value.trim();sessionStorage.setItem('hs_tv_token',token);try{await loadAdmin();msg('Administrator connected.')}catch(e){$('admin').classList.add('hidden');msg(e.message)}};
+$('logout').onclick=()=>{token='';sessionStorage.removeItem('hs_tv_token');$('admin').classList.add('hidden');$('token').value='';msg('Disconnected.')};
+$('upload').onclick=async()=>{const f=$('file').files[0];if(!f)return msg('Choose a video first.');try{msg('Uploading '+f.name+'…');await api('/api/media/'+encodeURIComponent(f.name),{method:'PUT',headers:{'Content-Type':'application/octet-stream','Content-Length':String(f.size),'X-Admin-Token':token},body:f});await loadAdmin();msg('Upload complete: '+f.name)}catch(e){msg(e.message)}};
+$('save').onclick=async()=>{try{const data=JSON.parse($('playlist').value);const r=await api('/api/playlist',{method:'POST',auth:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});msg('Saved. '+r.items+' item(s) queued for broadcast.');refresh()}catch(e){msg(e.message)}};
+refresh();setInterval(refresh,10000);
+</script></body></html>
