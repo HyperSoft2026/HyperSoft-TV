@@ -14,6 +14,7 @@ HLS_DIR = Path(os.environ.get("HLS_DIR", "/data/hls"))
 TOKEN = os.environ.get("ADMIN_API_TOKEN", "")
 PORT = int(os.environ.get("API_PORT", "8000"))
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,180}$")
+VIDEO_EXTENSIONS = {".mp4", ".m4v", ".mkv", ".mov", ".avi", ".webm", ".ts", ".mpg", ".mpeg", ".3gp"}
 lock = threading.RLock()
 restart_event = threading.Event()
 
@@ -209,6 +210,19 @@ if __name__ == "__main__":
                 if not destination.exists():
                     legacy_file.replace(destination)
     HLS_DIR.mkdir(parents=True, exist_ok=True)
+    # If no valid playlist exists yet, queue existing videos without re-upload.
+    if not read_playlist():
+        existing_videos = sorted(
+            (p for p in MEDIA_DIR.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS),
+            key=lambda p: p.name.lower()
+        )
+        if existing_videos:
+            PLAYLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+            PLAYLIST_FILE.write_text(
+                json.dumps({"items": [{"file": p.name, "title": p.stem} for p in existing_videos]}, ensure_ascii=False, indent=2),
+                encoding="utf-8"
+            )
+            print("startup: queued " + str(len(existing_videos)) + " existing video(s)", flush=True)
     threading.Thread(target=run_scheduler, daemon=True).start()
     print("HyperSoft TV API starting on 127.0.0.1:" + str(PORT), flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
