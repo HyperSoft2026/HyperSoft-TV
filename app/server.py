@@ -141,7 +141,29 @@ class Handler(BaseHTTPRequestHandler):
                     out.write(chunk)
                     remaining -= len(chunk)
             temp.replace(target)
-            self.send_json(201, {"ok": True, "file": name, "bytes": length})
+
+            # Automatically append every successful upload to the broadcast playlist.
+            # Keep existing order and avoid adding the same filename twice.
+            with lock:
+                current_items = read_playlist()
+                if not any(item["file"] == name for item in current_items):
+                    current_items.append({"file": name, "title": Path(name).stem})
+                    PLAYLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    playlist_temp = PLAYLIST_FILE.with_suffix(".tmp")
+                    playlist_temp.write_text(
+                        json.dumps({"items": current_items}, ensure_ascii=False, indent=2),
+                        encoding="utf-8"
+                    )
+                    playlist_temp.replace(PLAYLIST_FILE)
+                restart_event.set()
+
+            self.send_json(201, {
+                "ok": True,
+                "file": name,
+                "bytes": length,
+                "queued": True,
+                "playlist_items": len(read_playlist())
+            })
         except (ValueError, OSError) as exc:
             try:
                 (MEDIA_DIR / (name + ".uploading")).unlink(missing_ok=True)
