@@ -27,8 +27,8 @@ The application stores uploaded channel videos in `/data/media/videos`, the gene
 
 1. Set `ADMIN_API_TOKEN` in Clever Cloud.
 2. Open the application URL and connect in the Administrator section.
-3. Upload videos.
-4. Arrange the JSON playlist in the desired order and save it. Example:
+3. Upload videos; each new upload is automatically appended to the broadcast queue.
+4. If the playlist is empty on startup, existing supported video files in the media folder are queued automatically (alphabetically). You can still edit the JSON playlist to change the order or remove items. Example:
 
 ```json
 {
